@@ -50,6 +50,7 @@ async function tick(redis) {
       const pending = await consume(redis, "0");
       await Promise.all(rows.map(row => publish(redis, row)));
       const received = await consume(redis, ">");
+      if (mode !== "Redis Streams") log.info("Redis Streams consumer connected");
       mode = "Redis Streams";
       return pending + received;
     } catch (error) {
