@@ -8,5 +8,5 @@ router.post("/password-reset/request", authController.requestPasswordResetContro
 router.post("/password-reset/confirm", authController.resetPasswordController);
 router.get("/verify-email", authController.verifyEmailController);
 router.post("/resend-verification", authController.resendVerificationEmailController);
-router.post("/logout", authController.userLogoutController);
+router.post("/logout", require("../middleware/auth.middleware").authMiddleware, authController.userLogoutController);
 module.exports = router;

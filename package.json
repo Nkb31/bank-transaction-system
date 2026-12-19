@@ -1,24 +1,50 @@
 {
   "dependencies": {
+    "@opentelemetry/api": "^1.9.0",
+    "@opentelemetry/exporter-trace-otlp-http": "^0.208.0",
+    "@opentelemetry/sdk-trace-node": "^2.2.0",
     "bcryptjs": "^3.0.3",
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.6",
     "dotenv": "^17.3.1",
     "express": "^5.2.1",
+    "express-rate-limit": "^8.7.6",
+    "ioredis": "^6.2.0",
     "jsonwebtoken": "^9.0.3",
     "mongoose": "^9.3.0",
     "nodemailer": "^8.0.4",
-    "nodemon": "^3.1.14"
+    "nodemon": "^3.1.14",
+    "otpauth": "^9.6.0",
+    "pdfkit": "^0.21.0",
+    "pino": "^10.4.0",
+    "prom-client": "^15.1.3",
+    "qrcode": "^1.5.4"
   },
   "name": "bts",
   "version": "1.0.0",
   "main": "app.js",
   "scripts": {
+    "demo": "node scripts/demo.js",
+    "test:e2e": "node scripts/demo.js --test",
+    "ml:evaluate": ".venv\\Scripts\\python.exe ml/evaluate.py",
+    "ml:benchmark": ".venv\\Scripts\\python.exe ml/benchmark.py",
+    "ml:retrain": ".venv\\Scripts\\python.exe ml/retrain.py",
+    "ml:promote": ".venv\\Scripts\\python.exe ml/pipeline.py",
+    "ml:download": ".venv\\Scripts\\python.exe ml/download.py",
+    "ml:spending": ".venv\\Scripts\\python.exe ml/spending.py",
+    "ml:lab": ".venv\\Scripts\\python.exe ml/lab.py",
+    "ml:train": ".venv\\Scripts\\python.exe ml/train.py",
+    "ml:start": ".venv\\Scripts\\python.exe -m uvicorn api:app --app-dir ml --host 127.0.0.1 --port 8765",
+    "ml:test": ".venv\\Scripts\\python.exe -m unittest discover -s ml",
     "test": "node --test",
+    "test:load": "node scripts/load.js",
     "start": "node server.js"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
-  "description": ""
+  "description": "",
+  "devDependencies": {
+    "playwright-core": "^1.66.1"
+  }
 }

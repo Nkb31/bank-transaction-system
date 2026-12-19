@@ -1,0 +1,53 @@
+services:
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "64mb", "--maxmemory-policy", "allkeys-lru"]
+  mongo:
+    image: mongo:7
+    command: ["mongod", "--replSet", "bts", "--bind_ip_all"]
+    volumes:
+      - demo-db:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "try { quit(db.hello().isWritablePrimary ? 0 : (rs.status().ok && 1)) } catch (e) { rs.initiate({_id:'bts',members:[{_id:0,host:'mongo:27017'}]}); quit(1) }"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+  ml:
+    build:
+      context: .
+      target: ml
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8765/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+  api:
+    build:
+      context: .
+      target: api
+    environment:
+      MONGO_URI: mongodb://mongo:27017/bts_demo?replicaSet=bts
+      JWT_SECRET: ${BTS_DEMO_SECRET:?Set a unique BTS_DEMO_SECRET for this local stack}
+      REDIS_URL: redis://redis:6379
+      BTS_TOTP_KEY: ${BTS_TOTP_KEY:-}
+      BTS_TRUST_PROXY: "1"
+      BTS_ML_URL: http://ml:8765
+      BTS_SCAN_SECONDS: ${BTS_SCAN_SECONDS:-0}
+      BTS_REVIEWER_IDS: ${BTS_DEMO_REVIEWERS:-}
+      ENABLE_DEMO_DEPOSITS: "true"
+      FRONTEND_URL: http://localhost:8080
+    depends_on:
+      redis:
+        condition: service_started
+      mongo:
+        condition: service_healthy
+      ml:
+        condition: service_healthy
+  web:
+    build: ../BTS-frontend
+    ports:
+      - "127.0.0.1:8080:80"
+    depends_on:
+      - api
+volumes:
+  demo-db:

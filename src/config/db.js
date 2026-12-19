@@ -1,12 +1,13 @@
+const { log } = require("../services/log");
 const mongoose = require("mongoose");
 async function connectToDB() {
   try {
     await mongoose.connect(process.env.MONGO_URI, {
       serverSelectionTimeoutMS: 10000,
     });
-    console.log("DB is connected");
+    log.info("MongoDB connected");
   } catch (error) {
-    console.error("Error connecting DB:", error.message);
+    log.error({ type: error.name }, "MongoDB connection failed");
     throw error;
   }
 }

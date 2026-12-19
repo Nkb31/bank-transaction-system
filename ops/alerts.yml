@@ -1,0 +1,12 @@
+groups:
+  - name: bts
+    rules:
+      - alert: BTSApiUnreachable
+        expr: up{job="bts"} == 0
+        for: 1m
+      - alert: BTSFailedEvents
+        expr: bts_payment_events{status="failed"} > 0
+        for: 2m
+      - alert: BTSInferenceErrors
+        expr: sum(increase(bts_duration_seconds_count{operation=~"ml.*",outcome="error"}[5m])) >= 5
+        for: 1m

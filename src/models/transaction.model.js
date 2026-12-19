@@ -21,6 +21,11 @@ const transactionSchema = new mongoose.Schema(
       },
       default: "PENDING",
     },
+    amountPaise: { type: Number, min: 1, validate: Number.isSafeInteger },
+    transactionType: { type: String, enum: ["TRANSFER", "DEPOSIT", "INITIAL"] },
+    category: { type: String, maxlength: 32 },
+    conceptsV1: { type: [String], select: false, default: undefined },
+    description: { type: String, maxlength: 120 },
     amount: {
       type: Number,
       required: [true, "Amount is required for creating a transaction"],
@@ -41,6 +46,14 @@ const transactionSchema = new mongoose.Schema(
   },
 );
 
+transactionSchema.pre("validate", function () {
+  if (this.transactionType === "TRANSFER" && (this.isNew || this.isModified("description") || this.isModified("category")))
+    this.conceptsV1 = require("../services/semantic").vector([this.category, this.description].join(" "));
+});
+
+transactionSchema.index({ fromAccount: 1, createdAt: -1 });
+transactionSchema.index({ toAccount: 1, createdAt: -1 });
+transactionSchema.index({ transactionType: 1, status: 1, createdAt: -1, _id: -1 });
 const transactionModel = mongoose.model("transaction", transactionSchema);
 
 module.exports = transactionModel;

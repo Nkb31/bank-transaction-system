@@ -1,0 +1,64 @@
+name: BTS backend
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    services:
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Validate monitoring configuration and deployment resources
+        run: |
+          docker run --rm -v "$PWD/ops:/etc/prometheus:ro" --entrypoint /bin/promtool prom/prometheus:v3.5.0 check config /etc/prometheus/prometheus.yml
+          BTS_DEMO_SECRET=ci-only BTS_GRAFANA_PASSWORD=ci-only docker compose -f compose.yaml -f compose.ops.yaml config --quiet
+          python -m venv "$RUNNER_TEMP/ops"
+          "$RUNNER_TEMP/ops/bin/pip" install pyyaml kubernetes-validate
+          "$RUNNER_TEMP/ops/bin/python" ops/validate.py --schema
+      - name: Build API and test ML image
+        run: |
+          docker build --target api -t bts-api .
+          docker build --target ml -t bts-ml .
+          docker run -d --name model -p 127.0.0.1:8765:8765 bts-ml
+          curl --fail --retry 12 --retry-connrefused --retry-delay 3 http://127.0.0.1:8765/health
+      - name: Check model quality, repeatability, cache hits and preview latency
+        run: docker exec model python ml/benchmark.py > model-benchmark.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: model-benchmark
+          path: model-benchmark.json
+          retention-days: 14
+      - name: Run integration tests against a temporary MongoDB replica set
+        run: |
+          docker create --name source mongo:7
+          docker cp source:/usr/bin/mongod "$RUNNER_TEMP/mongod"
+          MONGOD_BIN="$RUNNER_TEMP/mongod" TEST_ML=true TEST_REDIS_URL=redis://127.0.0.1:6379 npm test
+      - name: Check isolated demo API
+        run: |
+          export BTS_DEMO_SECRET=$(openssl rand -hex 32)
+          docker compose up -d --build api
+          docker compose exec -T api node -e 'fetch("http://127.0.0.1:3000/", {signal:AbortSignal.timeout(5000)}).then(r=>process.exit(r.ok?0:1))' || {
+            sleep 10
+            docker compose exec -T api node -e 'fetch("http://127.0.0.1:3000/").then(r=>process.exit(r.ok?0:1))'
+          }
+      - if: github.event_name == 'workflow_dispatch'
+        run: docker save bts-api bts-ml | gzip > backend-images.tar.gz
+      - if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-images
+          path: backend-images.tar.gz
+          retention-days: 3

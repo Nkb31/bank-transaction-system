@@ -1,2 +1,16 @@
 node_modules/
 .env
+.venv/
+__pycache__/
+ml/runs/
+ml/*.joblib
+ml/*.joblib.tmp
+ml/metrics.json
+ml/lineage.json
+*.bts.gz
+ml/*.db
+ml/qwen/
+ml/candidates/
+ml/active.json
+ml/active.tmp
+*.jsonl

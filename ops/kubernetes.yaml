@@ -1,0 +1,138 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: bts-nginx
+data:
+  default.conf: |
+    server {
+      listen 80;
+      root /usr/share/nginx/html;
+      location ~ [.]mjs$ { types { application/javascript mjs; } }
+      location /api/ {
+        proxy_pass http://bts-api:3000;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header Host $host;
+        proxy_buffering off;
+        proxy_read_timeout 120s;
+      }
+      location / { try_files $uri $uri/ /index.html; }
+    }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: bts-ml
+spec:
+  selector: { app: bts-ml }
+  ports:
+    - { name: http, port: 8765, targetPort: http }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: bts-ml
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: bts-ml }
+  template:
+    metadata:
+      labels: { app: bts-ml }
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: ml
+          image: bts-ml:local
+          imagePullPolicy: IfNotPresent
+          ports:
+            - { name: http, containerPort: 8765 }
+          readinessProbe:
+            httpGet: { path: /health, port: http }
+            periodSeconds: 10
+          resources:
+            requests: { cpu: 100m, memory: 512Mi }
+            limits: { memory: 2Gi }
+          env:
+            - { name: OTEL_SERVICE_NAME, value: bts-ml }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: bts-api
+spec:
+  selector: { app: bts-api }
+  ports:
+    - { name: http, port: 3000, targetPort: http }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: bts-api
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: bts-api }
+  template:
+    metadata:
+      labels: { app: bts-api }
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: api
+          image: bts-api:local
+          imagePullPolicy: IfNotPresent
+          ports:
+            - { name: http, containerPort: 3000 }
+          readinessProbe:
+            httpGet: { path: /, port: http }
+            periodSeconds: 10
+          resources:
+            requests: { cpu: 100m, memory: 128Mi }
+            limits: { memory: 512Mi }
+          envFrom:
+            - secretRef: { name: bts-api-config }
+          env:
+            - { name: BTS_ML_URL, value: "http://bts-ml:8765" }
+            - { name: BTS_TRUST_PROXY, value: "1" }
+            - { name: BTS_METRICS_HOST, value: "0.0.0.0" }
+            - { name: OTEL_SERVICE_NAME, value: bts-api }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: bts-web
+spec:
+  selector: { app: bts-web }
+  ports:
+    - { name: http, port: 80, targetPort: http }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: bts-web
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: bts-web }
+  template:
+    metadata:
+      labels: { app: bts-web }
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: web
+          image: bts-web:local
+          imagePullPolicy: IfNotPresent
+          ports:
+            - { name: http, containerPort: 80 }
+          readinessProbe:
+            httpGet: { path: /, port: http }
+            periodSeconds: 10
+          resources:
+            requests: { cpu: 100m, memory: 128Mi }
+            limits: { memory: 512Mi }
+          volumeMounts:
+            - { name: nginx, mountPath: /etc/nginx/conf.d, readOnly: true }
+      volumes:
+        - name: nginx
+          configMap: { name: bts-nginx }
