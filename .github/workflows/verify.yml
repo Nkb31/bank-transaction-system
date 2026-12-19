@@ -33,7 +33,14 @@ jobs:
           docker build --target api -t bts-api .
           docker build --target ml -t bts-ml .
           docker run -d --name model -p 127.0.0.1:8765:8765 bts-ml
-          curl --fail --retry 12 --retry-connrefused --retry-delay 3 http://127.0.0.1:8765/health
+          for attempt in {1..30}; do
+            if curl -fsS --max-time 3 http://127.0.0.1:8765/health -o /dev/null; then
+              exit 0
+            fi
+            sleep 2
+          done
+          docker logs model
+          exit 1
       - name: Check model quality, repeatability, cache hits and preview latency
         run: docker exec model python ml/benchmark.py > model-benchmark.json
       - uses: actions/upload-artifact@v4
