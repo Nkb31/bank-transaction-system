@@ -64,6 +64,7 @@ module.exports = async function bankingTests(t, base, headers, a, b) {
     const security = token => call("/security", null, token);
     const second = (await (await login(email, password)).json()).token;
     const sessions = await (await security(second)).json();
+    assert.equal(sessions.userId, other.id);
     assert.equal(sessions.sessions.length, 2);
     const old = sessions.sessions.find(s => s._id !== sessions.current);
     assert.equal((await call("/security/" + old._id, null, second, "DELETE")).status, 204);

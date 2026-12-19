@@ -10,7 +10,7 @@ router.use(require("../middleware/auth.middleware").authMiddleware);
 router.get("/", async (req, res) => {
   const sessions = await Session.find({ user: req.user._id })
     .sort({ createdAt: -1 }).limit(100).select("device method expires revoked createdAt").lean();
-  res.json({ sessions, current: req.sessionId, enabled: req.user.totpEnabled });
+  res.json({ userId: req.user.id, sessions, current: req.sessionId, enabled: req.user.totpEnabled });
 });
 
 router.delete("/:id", async (req, res) => {

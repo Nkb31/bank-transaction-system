@@ -2,7 +2,8 @@ const { log } = require("./log");
 const nodemailer = require("nodemailer");
 const emailEnabled = process.env.EMAIL_ENABLED === "true";
 
-const transporter = emailEnabled && nodemailer.createTransport(
+const resendKey = process.env.RESEND_API_KEY;
+const transporter = emailEnabled && !resendKey && nodemailer.createTransport(
   process.env.EMAIL_PASS
     ? {
         service: "gmail",
@@ -36,15 +37,20 @@ if (transporter) transporter.verify((error, success) => {
 const sendEmail = async (to, subject, text, html, { required = false } = {}) => {
   if (!emailEnabled) return;
   try {
-    const info = await transporter.sendMail({
-      from: `"Backend Ledger" <${process.env.EMAIL_USER}>`, // sender address
-      to, // list of receivers
-      subject, // Subject line
-      text, // plain text body
-      html, // html body
-    });
-
-    return info;
+    if (!process.env.EMAIL_USER) throw new Error("Missing sender");
+    const from = `BTS <${process.env.EMAIL_USER}>`;
+    if (resendKey) {
+      const response = await fetch("https://api.resend.com/emails", {
+        method: "POST", redirect: "error", signal: AbortSignal.timeout(8000),
+        headers: { Authorization: "Bearer " + resendKey, "Content-Type": "application/json" },
+        body: JSON.stringify({ from, to: [to], subject, text }),
+      });
+      if (!response.ok) throw new Error("Mail provider rejected delivery");
+      const result = await response.json();
+      if (!result?.id) throw new Error("Missing delivery confirmation");
+      return result;
+    }
+    return await transporter.sendMail({ from, to, subject, text, html });
   } catch (error) {
     log.error("Email delivery failed");
     if (required) throw error;
