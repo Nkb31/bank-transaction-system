@@ -1,79 +1,25 @@
-const userModel = require("../models/user.models");
+const User = require("../models/user.models");
 const jwt = require("jsonwebtoken");
-const tokenBlackListModel = require("../models/blackList.model");
+const { Session } = require("../services/identity");
 
-async function authMiddleware(req, res, next) {
-  const token = req.cookies.token || req.headers.authorization?.split(" ")[1];
-
-  if (!token) {
-    return res.status(401).json({
-      message: "Unauthorized access, token is missing",
-    });
-  }
-
-  const isBlacklisted = await tokenBlackListModel.findOne({ token });
-
-  if (isBlacklisted) {
-    return res.status(401).json({
-      message: "Unauthorized access, token is invalid",
-    });
-  }
-
-  try {
-    const decoded = jwt.verify(token, process.env.JWT_SECRET);
-
-    const user = await userModel.findById(decoded.userID);
-
+function authenticate(system) {
+  return async (req, res, next) => {
+    const token = req.headers.authorization?.split(" ")[1] || req.cookies?.token;
+    let decoded;
+    try { decoded = jwt.verify(token, process.env.JWT_SECRET, { algorithms: ["HS256"] }); }
+    catch { return res.status(401).json({ message: "Please sign in again." }); }
+    if (!decoded.sid || !decoded.userID) return res.sendStatus(401);
+    const [user, session] = await Promise.all([
+      User.findById(decoded.userID).select("+systemUser"),
+      Session.exists({ _id: decoded.sid, user: decoded.userID, revoked: null, expires: { $gt: new Date() } }),
+    ]);
+    if (!user || !session || (user.authVersion ?? 0) !== decoded.version) return res.sendStatus(401);
+    if (Boolean(user.systemUser) !== system) return res.sendStatus(403);
     req.user = user;
-
-    return next();
-  } catch (err) {
-    return res.status(401).json({
-      message: "Unauthorized access, token is invalid",
-    });
-  }
-}
-/**
-* - To check if the user is a system user or not
-*/
-async function authSystemUserMiddleware(req, res, next) {
-  const token = req.cookies.token || req.headers.authorization?.split(" ")[1];
-
-  if (!token) {
-    return res.status(401).json({
-      message: "Unauthorized access, token is missing",
-    });
-  }
-
-  const isBlacklisted = await tokenBlackListModel.findOne({ token });
-
-  if (isBlacklisted) {
-    return res.status(401).json({
-      message: "Unauthorized access, token is invalid",
-    });
-  }
-
-  try {
-    const decoded = jwt.verify(token, process.env.JWT_SECRET);
-
-    const user = await userModel.findById(decoded.userID).select("+systemUser");
-    if (!user.systemUser) {
-      return res.status(403).json({
-        message: "Forbidden access, not a system user",
-      });
-    }
-
-    req.user = user;
-
-    return next();
-  } catch (err) {
-    return res.status(401).json({
-      message: "Unauthorized access, token is invalid",
-    });
-  }
+    req.sessionId = decoded.sid;
+    req.sessionExpiry = decoded.exp * 1000;
+    next();
+  };
 }
 
-module.exports = {
-  authMiddleware,
-  authSystemUserMiddleware,
-};
+module.exports = { authMiddleware: authenticate(false), authSystemUserMiddleware: authenticate(true) };

@@ -29,6 +29,16 @@ const userSchema = new mongoose.Schema(
       select: false,
       default: false,
     },
+    rememberTopic: { type: Boolean, default: false, select: false },
+    assistantTopic: { type: String, select: false },
+    authVersion: { type: Number, default: 0 },
+    totpEnabled: { type: Boolean, default: false },
+    totpSecret: { type: String, select: false },
+    pendingFactor: { type: String, select: false },
+    factorExpiry: { type: Date, select: false },
+    factorChallenge: { type: String, select: false },
+    lastStep: { type: Number, select: false },
+    recovery: { type: [String], select: false },
     emailVerified: {
       type: Boolean,
       default: false,
@@ -50,9 +60,9 @@ const userSchema = new mongoose.Schema(
     timestamps: true,
   },
 );
-userSchema.pre("save", async function (next) {
+userSchema.pre("save", async function () {
   if (!this.isModified("password")) {
-    return next();
+    return;
   }
   const hash = await bcrypt.hash(this.password, 10);
   this.password = hash;

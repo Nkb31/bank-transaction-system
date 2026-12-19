@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "BTS verified training row",
+  "type": "object",
+  "required": [
+    "verified",
+    "confirmedAnomaly",
+    "medianRatio",
+    "thirdLargestRatio"
+  ],
+  "properties": {
+    "verified": {
+      "const": true
+    },
+    "confirmedAnomaly": {
+      "type": "boolean"
+    },
+    "medianRatio": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "maximum": 100000000
+    },
+    "thirdLargestRatio": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "maximum": 100000000
+    }
+  },
+  "description": "The ingestion check additionally requires thirdLargestRatio <= medianRatio."
+}

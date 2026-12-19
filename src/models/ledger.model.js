@@ -8,6 +8,7 @@ const ledgerSchema = new mongoose.Schema({
     index: true,
     immutable: true,
   },
+  amountPaise: { type: Number, immutable: true, min: 1, validate: Number.isSafeInteger },
   amount: {
     type: Number,
     required: [true, "Amount is required for creating a ledger entry"],

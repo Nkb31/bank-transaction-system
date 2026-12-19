@@ -1,6 +1,5 @@
 const mongoose = require("mongoose");
 const ledgerModel = require("../models/ledger.model");
-const { create } = require("./user.models");
 const accountSchema = new mongoose.Schema(
   {
     user: {
@@ -17,6 +16,8 @@ const accountSchema = new mongoose.Schema(
       },
       default: "Active",
     },
+    selfFrozen: { type: Boolean, default: false },
+    postingVersion: { type: Number, select: false },
     currency: {
       type: String,
       default: "INR",
@@ -28,37 +29,27 @@ const accountSchema = new mongoose.Schema(
   },
 );
 accountSchema.index({ user: 1, status: 1 });
-accountSchema.methods.getBalance = async function () {
-  const balanceData = await ledgerModel.aggregate([
-    { $match: { account: this._id } },
-    {
-      $group: {
-        _id: null,
-        totalDebit: {
-          $sum: {
-            $cond: [{ $eq: ["$type", "DEBIT"] }, "$amount", 0],
-          },
-        },
-        totalCredit: {
-          $sum: {
-            $cond: [{ $eq: ["$type", "CREDIT"] }, "$amount", 0],
-          },
-        },
-      },
-    },
-    {
-      $project: {
-        _id: 0,
-        balance: { $subtract: ["$totalCredit", "$totalDebit"] },
-      },
-    },
-  ]);
-
-  if (balanceData.length === 0) {
-    return 0;
+accountSchema.statics.balancesPaise = async function (ids, session) {
+  const paise = { $ifNull: ["$amountPaise", { $round: [{ $multiply: [{ $toDecimal: "$amount" }, 100] }] }] };
+  const rows = await ledgerModel.aggregate([
+    { $match: { account: { $in: ids } } },
+    { $group: { _id: "$account", total: { $sum: {
+      $cond: [{ $eq: ["$type", "CREDIT"] }, paise, { $multiply: [-1, paise] }]
+    } } } }
+  ]).session(session ?? null);
+  const balances = new Map(ids.map(id => [String(id), 0]));
+  for (const row of rows) {
+    const balance = Number(row.total);
+    if (!Number.isSafeInteger(balance)) throw new Error("Invalid ledger balance");
+    balances.set(String(row._id), balance);
   }
-
-  return balanceData[0].balance;
+  return balances;
 };
-const accountModel = mongoose.model("account", accountSchema);
-module.exports = accountModel;
+accountSchema.methods.balancePaise = async function (session) {
+  const balances = await this.constructor.balancesPaise([this._id], session);
+  return balances.get(String(this._id));
+};
+accountSchema.methods.getBalance = async function () {
+  return (await this.balancePaise()) / 100;
+};
+module.exports = mongoose.model("account", accountSchema);

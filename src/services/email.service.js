@@ -1,3 +1,4 @@
+const { log } = require("./log");
 const nodemailer = require("nodemailer");
 const emailEnabled = process.env.EMAIL_ENABLED === "true";
 
@@ -25,9 +26,9 @@ const transporter = emailEnabled && nodemailer.createTransport(
 // Verify the connection configuration
 if (transporter) transporter.verify((error, success) => {
   if (error) {
-    console.error("Error connecting to email server:", error);
+    log.error("Email connection failed");
   } else {
-    console.log("Email server is ready to send messages");
+    log.info("Email ready");
   }
 });
 
@@ -43,17 +44,16 @@ const sendEmail = async (to, subject, text, html, { required = false } = {}) => 
       html, // html body
     });
 
-    console.log("Message sent: %s", info.messageId);
-    console.log("Preview URL: %s", nodemailer.getTestMessageUrl(info));
     return info;
   } catch (error) {
-    console.error("Error sending email:", error);
+    log.error("Email delivery failed");
     if (required) throw error;
   }
 };
 
 async function sendVerificationEmail(userEmail, name, verificationToken) {
-  const frontendUrl = process.env.FRONTEND_URL || "http://localhost:5173";
+  const frontendUrl = process.env.FRONTEND_URL?.split(",").map(origin => origin.trim()).find(Boolean)
+    || "http://localhost:5173";
   const verificationUrl = `${frontendUrl.replace(/\/$/, "")}/verify-email?token=${encodeURIComponent(verificationToken)}`;
   const subject = "Verify your Bank Transaction System email";
   const text = `Hello ${name},\n\nVerify your email address by opening this link:\n${verificationUrl}\n\nThis link expires in 24 hours.`;
@@ -85,11 +85,8 @@ async function sendRegistrationEmail(userEmail, name) {
 }
 
 async function sendTransactionEmail(userEmail, name, amount, toAccount) {
-  const subject = "Transaction Successful!";
-  const text = `Hello ${name},\n\nYour transaction of $${amount} to account ${toAccount} was successful.\n\nBest regards,\nThe Backend Ledger Team`;
-  const html = `<p>Hello ${name},</p><p>Your transaction of $${amount} to account ${toAccount} was successful.</p><p>Best regards,<br>The Backend Ledger Team</p>`;
-
-  await sendEmail(userEmail, subject, text, html);
+  const text = `Your transfer of INR ${amount.toFixed(2)} to the account ending ${String(toAccount).slice(-8)} was successful.`;
+  await sendEmail(userEmail, "BTS transfer completed", text, undefined, { required: true });
 }
 
 async function sendTransactionFailureEmail(userEmail, name, amount, toAccount) {
