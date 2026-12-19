@@ -43,6 +43,20 @@ jobs:
           exit 1
       - name: Check model quality, repeatability, cache hits and preview latency
         run: docker exec model python ml/benchmark.py > model-benchmark.json
+      - name: Check hosted inference access controls
+        run: |
+          docker exec -i -w /app/ml model python - <<'PY'
+          import os, secrets
+          from fastapi.testclient import TestClient
+          os.environ["BTS_ML_TOKEN"] = secrets.token_hex(32)
+          from hosted import app
+          client = TestClient(app)
+          assert client.get("/ready").json() == {"ready": True}
+          assert client.get("/health").status_code == 401
+          assert client.post("/preview", json={}).status_code == 401
+          headers = {"Authorization": "Bearer " + os.environ["BTS_ML_TOKEN"]}
+          assert client.get("/health", headers=headers).json()["version"]
+          PY
       - uses: actions/upload-artifact@v4
         with:
           name: model-benchmark

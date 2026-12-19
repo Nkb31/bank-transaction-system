@@ -15,6 +15,13 @@ async function startServer() {
     require("./src/services/schedules").start();
     const port = process.env.PORT || 3000;
     app.listen(port, () => log.info({ port }, "Listening"));
+    if (process.env.BTS_ML_URL) {
+      // Warm a sleeping inference instance without delaying API readiness.
+      require("./src/services/infer")("health").then(result => {
+        if (result?.version) log.info("Inference connection verified");
+        else log.warn("Inference service unavailable at startup");
+      });
+    }
   } catch {
     process.exitCode = 1;
   }

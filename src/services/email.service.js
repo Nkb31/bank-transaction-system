@@ -52,7 +52,8 @@ const sendEmail = async (to, subject, text, html, { required = false } = {}) => 
 };
 
 async function sendVerificationEmail(userEmail, name, verificationToken) {
-  const frontendUrl = process.env.FRONTEND_URL || "http://localhost:5173";
+  const frontendUrl = process.env.FRONTEND_URL?.split(",").map(origin => origin.trim()).find(Boolean)
+    || "http://localhost:5173";
   const verificationUrl = `${frontendUrl.replace(/\/$/, "")}/verify-email?token=${encodeURIComponent(verificationToken)}`;
   const subject = "Verify your Bank Transaction System email";
   const text = `Hello ${name},\n\nVerify your email address by opening this link:\n${verificationUrl}\n\nThis link expires in 24 hours.`;
