@@ -64,6 +64,8 @@ async function tick(redis) {
 }
 
 function start(redis) {
+  let stopped = false;
+  let timer;
   async function poll() {
     let delay = 1500;
     try {
@@ -74,9 +76,14 @@ function start(redis) {
       log.error({ type: error.name }, "Payment event worker interrupted");
       delay = 5000;
     }
-    setTimeout(poll, delay).unref();
+    if (!stopped) timer = setTimeout(() => { pending = poll(); }, delay).unref();
   }
-  poll();
+  let pending = poll();
+  return async function stop() {
+    stopped = true;
+    clearTimeout(timer);
+    await pending;
+  };
 }
 
 module.exports = { start, tick, key, mode: () => mode };

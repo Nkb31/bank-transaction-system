@@ -7,6 +7,7 @@ const { activity, recurring, search, budgetAdvice } = require("../services/perso
 const { statement } = require("../services/statement");
 const { authMiddleware } = require("../middleware/auth.middleware");
 
+const { isReviewer } = require("../services/screening");
 const Plan = require("../models/plan.model");
 const { projection } = require("../services/copilot");
 
@@ -33,7 +34,7 @@ router.get("/", async (req, res) => {
   });
   const history = months.slice(0, -1).map(({ month, incoming, outgoing, categories }) =>
     ({ month, incoming, outgoing, categories }));
-  res.json({ periods, method, forecast, pattern, ranges, history, spent: current.outgoing, received: current.incoming, goals,
+  res.json({ reviewer: isReviewer(req.user), periods, method, forecast, pattern, ranges, history, spent: current.outgoing, received: current.incoming, goals,
     budget: budgetAdvice(budget?.target, current, now),
     recurring: recurring(activity(ids, rows), periods) });
 });

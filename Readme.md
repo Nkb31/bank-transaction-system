@@ -106,7 +106,14 @@ The [API root](https://bank-transaction-system-4938.onrender.com/) responds with
 | `npm run ml:evaluate` | Retrieval, grounding and abstention examples. |
 | `npm run ml:benchmark` | Synthetic latency and repeatability against a local ML server. |
 | `npm run test:e2e` | Chrome sign-in, deposit, replay, metrics and data restore with disposable services. |
+| `npm run test:public` | Build the sibling frontend and test the public demo in Chromium, Firefox and WebKit at 390 and 1440 pixels. |
 
 The [GitHub Actions workflow](.github/workflows/verify.yml) builds the containers and checks the model, integration suite and Compose API. The Express service deploys from `main`. The separate Render ML service uses the Docker image with the `hosted:app` entry point, a public `/ready` probe and authenticated inference routes. Its deployment is manual. A backend push alone does not update the hosted model.
+
+For the public check, install dependencies in both repositories and run `npx playwright-core install chromium firefox webkit` in BTS. Run one engine with `npm run test:public -- webkit`. For existing browser installations, the runner accepts `CHROMIUM_BIN`, `FIREFOX_BIN`, `WEBKIT_BIN` and a matching `BTS_PLAYWRIGHT_CORE` module path.
+
+The check serves a temporary production build on localhost and blocks external and API requests. It reports single-run timings for DOM readiness, first contentful paint when available, and the interval from scrolling to observed playback. The small viewport uses simulated touch. Physical device testing and hosted network measurements are separate checks.
+
+The public demo creates browser performance marks under `bts.demo.` once per step per document. They record playback, the end of the clip including seeks, the demo link click, a simulated transfer and the signup link click. The last step measures interest in signup. The test stops before entering personal details. No events are uploaded or saved across reloads.
 
 See [OPERATIONS.md](OPERATIONS.md) for measured synthetic results, the restore drill, monitoring stack, Airflow schedule and Kubernetes manifests. These optional tools require separate setup.

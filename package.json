@@ -26,6 +26,7 @@
   "scripts": {
     "demo": "node scripts/demo.js",
     "test:e2e": "node scripts/demo.js --test",
+    "test:public": "node scripts/publicJourney.js",
     "ml:evaluate": ".venv\\Scripts\\python.exe ml/evaluate.py",
     "ml:benchmark": ".venv\\Scripts\\python.exe ml/benchmark.py",
     "ml:retrain": ".venv\\Scripts\\python.exe ml/retrain.py",

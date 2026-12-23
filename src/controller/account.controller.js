@@ -17,7 +17,7 @@ async function getUserAccountsController(req, res) {
 
   const totals = await accountModel.balancesPaise(accounts.map(a => a._id));
   const balances = Object.fromEntries(accounts.map(a => [a.id, totals.get(a.id) / 100]));
-  res.status(200).json({ accounts, balances });
+  res.status(200).json({ accounts, balances, username: req.user.username });
 }
 
 async function getAccountBalanceController(req, res) {

@@ -418,6 +418,7 @@ test("posting, replay, ownership and concurrent debits", { skip: !process.env.MO
     assert.equal(delivery.mock.callCount(), 2);
     assert.equal(await queue.Job.countDocuments(), 0);
     const accounts = await (await fetch(url.replace("/transactions", "/accounts"), { headers })).json();
+    assert.equal(accounts.username, user.username);
     assert.equal(accounts.balances[a.id], 10.01);
     assert.equal(accounts.balances[b.id], undefined);
   });
