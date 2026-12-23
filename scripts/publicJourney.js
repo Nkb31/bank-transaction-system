@@ -42,6 +42,16 @@ async function journey(browser, origin, width) {
     await page.getByRole("button", { name: "Replay demo" }).waitFor();
     metrics.firstContentfulPaintMs = await page.evaluate(() =>
       Math.round(performance.getEntriesByName("first-contentful-paint")[0]?.startTime) || null);
+    await page.getByText("Does BTS move real money?").click();
+    await page.getByText(/All balances and payments are fictional/).waitFor();
+    const footer = page.getByRole("contentinfo");
+    await footer.getByRole("button", { name: "Privacy & data" }).click();
+    await page.getByRole("dialog", { name: "Privacy & data" }).waitFor();
+    await page.keyboard.press("Escape");
+    await footer.getByRole("button", { name: "Report a problem" }).click();
+    await page.getByRole("link", { name: "Open GitHub issues" }).waitFor();
+    await page.getByRole("button", { name: "Close", exact: true }).click();
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     await page.getByRole("link", { name: "Try a transfer" }).click();
     await page.getByRole("button", { name: "Review sample transfer" }).click();
     await page.getByRole("button", { name: "Simulate transfer" }).click();

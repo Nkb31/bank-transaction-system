@@ -59,7 +59,7 @@ async function checkJourney(browser, width, recipientId) {
     await video.evaluate(element => element.scrollIntoView({ block: "center", behavior: "instant" }));
     await page.waitForFunction(() => document.querySelector(".demo-player video").currentTime > 0.1);
     await click("Pause demo");
-    await page.getByRole("button", { name: /Choose the recipient/ }).click();
+    await page.getByRole("button", { name: /Choose a sample amount/ }).click();
     await page.getByRole("button", { name: /Playback speed/ }).hover();
     await click("1.5×");
     assert.equal(await video.evaluate(element => element.playbackRate), 1.5);
